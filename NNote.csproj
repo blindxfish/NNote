@@ -2,20 +2,27 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net6.0-windows7.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
-    <ApplicationIcon>bin\Release\net8.0-windows\NNote_Icon.ico</ApplicationIcon>
-    <AssemblyVersion>1.0.3</AssemblyVersion>
+    <ApplicationIcon>NNote_Icon.ico</ApplicationIcon>
+
+    <!-- Single source of truth for the app version. Release builds override it
+         from the git tag (see build-installer.ps1 and .github/workflows/release.yml). -->
+    <Version>1.1.0</Version>
+    <Product>NNote</Product>
+    <Authors>Nixon</Authors>
+    <Company>Nixon</Company>
+    <Description>Minimalist always-on-top sticky notes for Windows.</Description>
+    <Copyright>Copyright (c) 2024 Nixon</Copyright>
+
+    <!-- Only ship English framework resources; keeps the installer small. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
     <None Remove="NNote_Icon.png" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Content Include="bin\Release\net8.0-windows\NNote_Icon.ico" />
   </ItemGroup>
 
   <ItemGroup>

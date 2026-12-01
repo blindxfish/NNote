@@ -1,0 +1,102 @@
+name: Build
+
+# Every push and pull request builds the installer and keeps it as a workflow
+# artifact (Actions tab -> run -> Artifacts).
+# Pushing a version tag like v1.2.0 also publishes a GitHub release with the
+# installer attached and the matching CHANGELOG.md section as release notes.
+on:
+  push:
+    branches: ['**']
+    tags: ['v*.*.*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  INNO_SETUP_VERSION: 7.1.1
+
+jobs:
+  build:
+    name: Build installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          $tag = 'is-' + $env:INNO_SETUP_VERSION.Replace('.', '_')
+          $url = "https://github.com/jrsoftware/issrc/releases/download/$tag/innosetup-$env:INNO_SETUP_VERSION-x64.exe"
+          $exe = Join-Path $env:RUNNER_TEMP 'innosetup.exe'
+          Invoke-WebRequest -Uri $url -OutFile $exe
+
+          $sig = Get-AuthenticodeSignature -FilePath $exe
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notlike '*Pyrsys*') {
+            throw "Unexpected signature on Inno Setup installer: $($sig.Status) / $($sig.SignerCertificate.Subject)"
+          }
+
+          $dir = Join-Path $env:RUNNER_TEMP 'InnoSetup'
+          $p = Start-Process -FilePath $exe -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=`"$dir`""
+          if ($p.ExitCode -ne 0) { throw "Inno Setup install failed with exit code $($p.ExitCode)" }
+          "ISCC=$dir\ISCC.exe" >> $env:GITHUB_ENV
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            ./build-installer.ps1 -Version $env:GITHUB_REF_NAME
+          } else {
+            ./build-installer.ps1
+          }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: NNote-installer
+          path: dist/*.exe
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: NNote-installer
+          path: dist
+
+      - name: Prepare release notes
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          $changelog = Get-Content -LiteralPath CHANGELOG.md -Raw -Encoding utf8
+          $pattern = '(?ms)^## \[?' + [regex]::Escape($version) + '\]?[^\n]*\n(.*?)(?=^## |\z)'
+          $match = [regex]::Match($changelog, $pattern)
+          if (-not $match.Success) { throw "CHANGELOG.md has no section for $version" }
+
+          $footer = @"
+
+          ---
+          **Install:** download ``NNote-$version-setup-x64.exe`` below and run it. No separate .NET install is needed.
+          The installer isn't code-signed, so Windows SmartScreen may warn on first run; choose **More info -> Run anyway**.
+          "@
+          ($match.Groups[1].Value.Trim() + "`n" + $footer) |
+            Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'release-notes.md') -Encoding utf8
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          name: NNote ${{ github.ref_name }}
+          body_path: ${{ runner.temp }}/release-notes.md
+          files: dist/*.exe
+          fail_on_unmatched_files: true

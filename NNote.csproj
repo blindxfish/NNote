@@ -6,16 +6,17 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
-    <ApplicationIcon>bin\Release\net8.0-windows\NNote_Icon.ico</ApplicationIcon>
-    <AssemblyVersion>1.0.3</AssemblyVersion>
+    <!-- Built for .NET 6 so older machines work, but also run on any newer .NET Desktop Runtime. -->
+    <RollForward>Major</RollForward>
+    <ApplicationIcon>NNote_Icon.ico</ApplicationIcon>
+    <Product>NNote</Product>
+    <Version>2.0.0</Version>
+    <AssemblyVersion>2.0.0</AssemblyVersion>
+    <FileVersion>2.0.0</FileVersion>
   </PropertyGroup>
 
   <ItemGroup>
     <None Remove="NNote_Icon.png" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Content Include="bin\Release\net8.0-windows\NNote_Icon.ico" />
   </ItemGroup>
 
   <ItemGroup>
